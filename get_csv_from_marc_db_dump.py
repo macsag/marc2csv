@@ -18,6 +18,35 @@ PROGRESS_UPDATE_STEP = 10000
 TOP_AUTHORS_LIMIT = 50
 NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 
+# BN, Aneks 1 „Forma dzieła”: https://przepisy.bn.org.pl/aneksy
+NON_LITERARY_FORMS = {
+    'albumy i książki artystyczne',
+    'druki ulotne',
+    'filmy i seriale',
+    'fotografie',
+    'grafiki',
+    'gry i zabawki',
+    'gry komputerowe',
+    'literatura faktu, eseje, publicystyka',
+    'mapy',
+    'muzyka',
+    'nuty',
+    'obiekty trójwymiarowe',
+    'poradniki i przewodniki',
+    'programy komputerowe',
+    'programy radiowe i telewizyjne',
+    'publikacje dydaktyczne',
+    'publikacje fachowe',
+    'publikacje informacyjne',
+    'publikacje naukowe',
+    'publikacje popularnonaukowe',
+    'publikacje promocyjne',
+    'publikacje religijne',
+    'publikacje urzędowe i akty prawne',
+    'rejestracje audio i wideo',
+    'rysunki',
+}
+
 
 class MARC2csvDataModel(object):
     def __init__(self,
@@ -100,6 +129,13 @@ def is_selected(pymarc_rcd) -> int:
 
     publication_date = attr_extr.get_publication_dates(pymarc_rcd)
     if type(publication_date) is not int or not 2022 <= publication_date < 9999:
+        return 0
+
+    if any(
+        ' '.join(form.split()).casefold() in NON_LITERARY_FORMS
+        for field in pymarc_rcd.get_fields('380')
+        for form in field.get_subfields('a')
+    ):
         return 0
 
     return int(any(
@@ -235,8 +271,11 @@ def main(db_config):
 
     ranked_authors = sorted(author_counts, key=lambda author: (-author_counts[author], author))
     top_ranked_authors = ranked_authors[:TOP_AUTHORS_LIMIT]
-    for author in top_ranked_authors:
-        print(f'{author}\t{author_counts[author]}')
+    with open('top_50_authors_2026_12_08.txt', 'w', encoding='utf-8') as fp:
+        for author in top_ranked_authors:
+            ranking_line = f'{author}\t{author_counts[author]}'
+            print(ranking_line, file=fp)
+            print(ranking_line)
 
     top_authors = set(top_ranked_authors)
     dump_to_csv(record for record, authors in records_buffer if authors & top_authors)
