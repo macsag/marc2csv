@@ -42,7 +42,7 @@ class MARC2csvDataModel(object):
                  cocreator_only_translator,
                  cocreator_only_translator_without_resp,
                  cocreator_without_translator, publisher_uniform_name, series_personal,
-                 series_title, is_selected_value):
+                 series_title, is_selected_value, field_505, field_490):
         self.data = {'mms_id': mms_id,
                      'publication_date': publication_date,
                      'publication_country': publication_country,
@@ -71,7 +71,9 @@ class MARC2csvDataModel(object):
                      'publisher_uniform_name': publisher_uniform_name,
                      'series_personal': series_personal,
                      'series_title': series_title,
-                     'is_selected_value': is_selected_value}
+                     'is_selected_value': is_selected_value,
+                     'field_505': field_505,
+                     'field_490': field_490}
 
     def as_sanitized_for_csv_dict(self) -> dict[str, str]:
         sanitized_for_csv_dict = {}
@@ -94,31 +96,19 @@ def is_selected(pymarc_rcd) -> int:
     genre_of_work = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('655', ['a']))
     genre_of_work_joined = ' '.join(genre_of_work)
     genre_general_subdivision = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('655', ['x']))
+    field_505 = attr_extr.get_values_by_field(pymarc_rcd, '505')
+    field_490 = attr_extr.get_values_by_field(pymarc_rcd, '490')
+
+    top_10_translated = True if publication_date and type(publication_date) == int and publication_date >= 2022 \
+        and 'pol' in language_of_original and ('pol' not in language_of_publication or len(language_of_publication)) >= 2 \
+        else False
 
     try:
-        if (publication_date >= 1918
-                and 'pol' in language_of_original
-                and 'eng' in language_of_publication
-                and ('Książki' in form_of_work or "E-booki" in form_of_work)
-                and 'Proza' in form_of_work
-        ):
+        if top_10_translated:
             return 1
-        if (publication_date >= 1918
-                and 'pol' in language_of_original
-                and 'eng' in language_of_publication
-                and ('Książki' in form_of_work or "E-booki" in form_of_work)
-                and ('Proza' not in form_of_work)
-                and ('Powieść' in genre_of_work_joined or 'Opowiadanie' in genre_of_work_joined or 'Literatura podróżnicza' in genre_of_work_joined)
-                and not genre_general_subdivision
-        ):
-            return 2
-        if (publication_date >= 1918
-                and 'pol' in language_of_original
-                and 'eng' in language_of_publication
-        ):
-            return 5
+        else:
+            return 0
 
-        return 0
     except Exception:
         return 0
 
@@ -162,6 +152,9 @@ def extract_to_csv(pymarc_rcd, is_selected_value):
     series_title = attr_extr.get_values_by_field_and_subfield(pymarc_rcd,
                                                               ('830', ['a', 'x', 'v']))
 
+    field_505 = attr_extr.get_values_by_field(pymarc_rcd, '505')
+    field_490 = attr_extr.get_values_by_field(pymarc_rcd, '490')
+
     return MARC2csvDataModel(mms_id=mms_id,
                              publication_date=publication_date,
                              publication_country=publication_country,
@@ -190,7 +183,9 @@ def extract_to_csv(pymarc_rcd, is_selected_value):
                              publisher_uniform_name=publisher_uniform_name,
                              series_personal=series_personal,
                              series_title=series_title,
-                             is_selected_value=is_selected_value)
+                             is_selected_value=is_selected_value,
+                             field_505=field_505,
+                             field_490=field_490)
 
 
 def select_and_extract_records_to_csv(path_to_raw_db):
@@ -217,7 +212,7 @@ def select_and_extract_records_to_csv(path_to_raw_db):
 
 
 def dump_to_csv(records_buffer):
-    with open('2026_01_16_ncn_proza_1_2.csv', 'a', newline='', encoding='utf-8') as fp:
+    with open('top_10_translated_2026_12_08.csv', 'a', newline='', encoding='utf-8') as fp:
         csv_writer = csv.writer(fp, delimiter=',', quoting=csv.QUOTE_ALL)
         for record in records_buffer:
             csv_writer.writerow(record.as_sanitized_for_csv_dict().values())
