@@ -1,0 +1,247 @@
+<!doctype html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>polska książka w przekładzie — ranking autorów</title>
+<style>
+:root {
+  color-scheme: light;
+  --paper: #f9f7f1;
+  --ink: #211f1c;
+  --quiet: #605b52;
+  --rule: #cec8bc;
+  --soft: #ebe6da;
+  --accent: #782f37;
+  --serif: Georgia, 'Times New Roman', serif;
+  --sans: system-ui, sans-serif;
+}
+* { box-sizing: border-box; }
+html { scroll-behavior: smooth; }
+body { margin: 0; background: var(--paper); color: var(--ink); font: 16px/1.6 var(--sans); }
+[hidden] { display: none !important; }
+a { color: inherit; text-underline-offset: .22em; }
+a:hover { color: var(--accent); }
+a:focus-visible, summary:focus-visible, input:focus-visible, select:focus-visible {
+  outline: 2px solid var(--accent); outline-offset: 4px;
+}
+.wrap { width: min(1120px, calc(100% - 112px)); margin-inline: auto; }
+.masthead {
+  display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between;
+  gap: .6rem 2rem; margin-top: 40px; padding: 11px 0 13px;
+  border-top: 2px solid var(--ink); border-bottom: 1px solid var(--rule);
+}
+.masthead strong { font: bold 1.05rem var(--serif); }
+.masthead nav { display: flex; flex-wrap: wrap; gap: .5rem 1.55rem; font-size: .82rem; }
+.masthead a { text-decoration: none; }
+.hero { padding: clamp(44px, 8vw, 110px) 0 0; }
+.hero h1 {
+  margin: 0; max-width: 14ch;
+  font: normal clamp(3.1rem, 8.6vw, 7.7rem)/.97 var(--serif); letter-spacing: -.06em;
+}
+.hero .scope { margin: 20px 0 0; font: italic clamp(1.3rem, 3vw, 2.15rem)/1.2 var(--serif); color: var(--accent); }
+.stats { margin: 36px 0 0; display: grid; grid-template-columns: repeat(3, 1fr); border-block: 1px solid var(--rule); }
+.stats > div { padding: 16px 0 19px; display: grid; grid-template-rows: auto 1fr; }
+.stats > div + div { border-left: 1px solid var(--rule); padding-left: clamp(12px, 4vw, 44px); }
+.stats dt { grid-row: 2; color: var(--quiet); font-size: .8rem; }
+.stats dd { grid-row: 1; margin: 0; font: normal clamp(1.75rem, 4.5vw, 3.25rem)/1.1 var(--serif); font-variant-numeric: lining-nums tabular-nums; }
+.section { margin-top: clamp(54px, 9vw, 110px); scroll-margin-top: 1.5rem; }
+.section h2 { margin: 0 0 14px; font: normal clamp(2.15rem, 4.3vw, 4rem)/1.05 var(--serif); letter-spacing: -.05em; }
+.section p { margin: .55rem 0 1.4rem; }
+.languages { display: grid; grid-template-columns: minmax(0, .8fr) minmax(0, 1.2fr); gap: clamp(36px, 8vw, 100px); }
+.languages aside { margin-top: 31px; border-left: 2px solid var(--accent); padding-left: 16px; }
+.languages aside p { margin: 0; color: var(--quiet); font-size: .9rem; }
+.languages aside strong { color: var(--ink); }
+.chart { list-style: none; padding: 0; margin: 0; }
+.chart li {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr) 4ch;
+  align-items: center; gap: 12px; min-height: 34px; border-bottom: 1px solid var(--soft);
+  font-size: .86rem;
+}
+.chart li strong { text-align: right; font-weight: 600; font-variant-numeric: tabular-nums; }
+.track { background: var(--soft); height: 7px; }
+.track i { display: block; min-width: 1px; height: 100%; background: var(--accent); }
+.chart-rest summary { color: var(--quiet); cursor: pointer; margin: 12px 0; font-size: .84rem; }
+.filters { margin: 25px 0; display: flex; align-items: end; flex-wrap: wrap; gap: 12px 18px; }
+.filters label { display: grid; gap: 4px; color: var(--quiet); font-size: .84rem; }
+.filters label:first-child { width: min(100%, 350px); }
+.filters :is(input, select) {
+  min-height: 43px; padding: 7px 12px; background: var(--paper); color: var(--ink);
+  border: 1px solid #a9a092; border-radius: 0; font: inherit; font-size: .95rem;
+}
+.filters select { max-width: min(270px, 100%); }
+#status { font-size: .9rem; color: var(--quiet); margin: 0 0 12px; }
+#status:empty { margin: 0; }
+.column-head, .author > summary {
+  display: grid; grid-template-columns: 2.4rem minmax(0, 1fr) 5rem 6rem;
+  padding-inline: 8px 26px; align-items: baseline; gap: 10px;
+}
+.column-head { padding-bottom: 8px; border-bottom: 1px solid var(--ink); color: var(--quiet); font-size: .75rem; }
+.column-head span:nth-last-child(-n+2) { text-align: right; }
+.author { border-bottom: 1px solid var(--rule); }
+.author > summary { position: relative; list-style: none; padding-block: 13px; cursor: pointer; }
+.author > summary::-webkit-details-marker { display: none; }
+.author > summary::after {
+  content: ''; position: absolute; right: 7px; top: 50%; width: 7px; height: 7px;
+  border-right: 1px solid var(--accent); border-bottom: 1px solid var(--accent);
+  transform: translateY(-70%) rotate(45deg);
+}
+.author[open] > summary::after { transform: translateY(-20%) rotate(225deg); }
+.author > summary:hover, .author[open] > summary { background: #f0ece2; }
+.rank, .spread { color: var(--quiet); font-size: .85rem; }
+.name { font: normal clamp(1.05rem, 2.25vw, 1.42rem)/1.25 var(--serif); overflow-wrap: anywhere; }
+.number { color: var(--accent); font-weight: 650; }
+.spread, .number { text-align: right; font-variant-numeric: tabular-nums; }
+.mobile-label { display: none; }
+.author-body { padding: 8px 26px 18px 56px; }
+.author-charts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 24px 36px; margin: 12px 0 24px; }
+.author-chart h3 { margin: 0 0 8px; font: normal 1.18rem/1.3 var(--serif); }
+.author-chart p { margin: 0; font-size: .85rem; color: var(--quiet); }
+.author-chart .chart li {
+  grid-template-columns: minmax(0, 1.45fr) minmax(2rem, 1fr) 3ch;
+  line-height: 1.35; padding-block: 6px; min-height: 32px;
+}
+.author-chart .chart li > span:first-child { overflow-wrap: anywhere; }
+.author-chart .track { height: 5px; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; font-size: .86rem; }
+th, td { padding: 8px 12px 8px 0; border-top: 1px solid var(--soft); text-align: left; vertical-align: top; overflow-wrap: anywhere; }
+th { color: var(--quiet); font-size: .75rem; font-weight: 600; }
+th:nth-child(2) { width: min(29%, 11rem); }
+th:nth-child(3) { width: 5ch; }
+th:last-child, td:last-child { padding-right: 0; text-align: right; }
+cite { font: normal 1rem/1.35 var(--serif); }
+.original { display: block; color: var(--quiet); font-size: .79rem; margin-top: .2rem; }
+.method { border-top: 1px solid var(--ink); padding-top: 25px; padding-bottom: 52px; }
+.method h2 { font-size: clamp(1.7rem, 3vw, 2.35rem); }
+.method p { max-width: 78ch; color: var(--quiet); font-size: .88rem; }
+@media (max-width: 780px) {
+  .wrap { width: calc(100% - 48px); }
+  .masthead { margin-top: 24px; }
+  .languages { grid-template-columns: 1fr; gap: 24px; }
+  .languages aside { margin-top: 20px; }
+  .author-charts { grid-template-columns: 1fr; }
+}
+@media (max-width: 540px) {
+  .wrap { width: calc(100% - 32px); }
+  .hero h1 { font-size: clamp(2.4rem, 11vw, 3.15rem); }
+  .column-head { display: none; }
+  #author-list { border-top: 1px solid var(--ink); }
+  .author > summary { grid-template-columns: 1.4rem minmax(0, 1fr) auto; gap: 4px 8px; padding-left: 3px; padding-right: 21px; }
+  .author > summary .rank { grid-column: 1; grid-row: 1; }
+  .author > summary .name { grid-column: 2; grid-row: 1; }
+  .author > summary .number { grid-column: 3; grid-row: 1; font-size: .84rem; }
+  .author > summary .spread { grid-column: 2; grid-row: 2; text-align: left; font-size: .76rem; }
+  .mobile-label { display: inline; }
+  .author-body { padding: 4px 0 14px 0; }
+  .chart li { grid-template-columns: minmax(0, 1fr) minmax(0, 1.3fr) 4ch; }
+  .stats dt { line-height: 1.3; }
+}
+@media (prefers-reduced-motion: reduce) { html { scroll-behavior: auto; } }
+@media print {
+  .wrap { width: 100%; }
+  .masthead nav, .filters { display: none; }
+  .hero { padding-top: 30px; }
+  .hero h1 { font-size: 48pt; }
+  .section { margin-top: 36px; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header class="masthead">
+    <strong>raport bibliograficzny</strong>
+    <nav aria-label="spis treści">
+      <a href="#jezyki">języki</a>
+      <a href="#ranking">autorzy i wydania</a>
+      <a href="#metoda">metoda</a>
+    </nav>
+  </header>
+  <main>
+    <section class="hero" aria-labelledby="title">
+      <h1 id="title">polska książka w&nbsp;przekładzie</h1>
+      <p class="scope">@@SCOPE@@</p>
+      <dl class="stats">
+        <div><dt>autorów w rankingu</dt><dd>@@AUTHOR_COUNT@@</dd></div>
+        <div><dt>rekordów wydań</dt><dd>@@RECORD_COUNT@@</dd></div>
+        <div><dt>języków i grup językowych</dt><dd>@@LANG_COUNT@@</dd></div>
+      </dl>
+    </section>
+    <section id="jezyki" class="section languages" aria-labelledby="langs-title">
+      <div>
+        <h2 id="langs-title">języki wydań</h2>
+        @@LEAD_SUMMARY@@
+      </div>
+      <div>
+        <ol class="chart" aria-label="najczęstsze języki według liczby rekordów">@@CHART@@</ol>
+        @@CHART_REST@@
+      </div>
+    </section>
+    <section id="ranking" class="section" aria-labelledby="rank-title">
+      <h2 id="rank-title">autorzy i wydania</h2>
+      <div class="filters" hidden>
+        <label>autor lub tytuł <input id="query" type="search" autocomplete="off"></label>
+        <label>język wydania <select id="language"><option value="">wszystkie języki</option>@@OPTIONS@@</select></label>
+      </div>
+      <p id="status" role="status" aria-live="polite"></p>
+      <div class="column-head" aria-hidden="true"><span>miejsce</span><span>autor</span><span>języki</span><span>rekordy</span></div>
+      <div id="author-list">@@AUTHORS@@</div>
+    </section>
+    <section id="metoda" class="section method" aria-labelledby="method-title">
+      <h2 id="method-title">jak powstał ranking</h2>
+      <p>Każdego autora liczymy najwyżej raz w danym rekordzie. Przy współautorstwie rekord zaliczamy każdemu z autorów. Osobne rekordy tego samego tytułu liczą się osobno. Ranking jest uporządkowany malejąco według liczby rekordów. Przy remisie decyduje kolejność alfabetyczna nazw autorów.</p>
+    </section>
+  </main>
+</div>
+<script>
+const filters = document.querySelector('.filters');
+const query = document.querySelector('#query');
+const language = document.querySelector('#language');
+const status = document.querySelector('#status');
+const fold = value => value.toLocaleLowerCase('pl').normalize('NFD')
+  .replace(/\p{Diacritic}/gu, '').replace(/ł/g, 'l');
+const authors = [...document.querySelectorAll('.author')].map(element => ({
+  element,
+  name: fold(element.dataset.name),
+  editions: [...element.querySelectorAll('tbody tr')].map(row => ({
+    row,
+    title: fold(row.dataset.title),
+    codes: row.dataset.codes.split(' ')
+  }))
+}));
+let automaticallyOpened = [];
+function applyFilters() {
+  const search = fold(query.value.trim());
+  const code = language.value;
+  automaticallyOpened.forEach(element => { element.open = false; });
+  automaticallyOpened = [];
+  let visible = 0;
+  let titleMatches = [];
+  for (const {element, name, editions} of authors) {
+    const matchesAuthor = name.includes(search);
+    let matches = 0;
+    for (const edition of editions) {
+      const match = (!code || edition.codes.includes(code)) &&
+        (matchesAuthor || edition.title.includes(search));
+      edition.row.hidden = !match;
+      matches += Number(match);
+    }
+    element.hidden = matches === 0;
+    if (matches) {
+      visible++;
+      if (search && !matchesAuthor && !element.open) titleMatches.push(element);
+    }
+  }
+  if (titleMatches.length <= 6) {
+    titleMatches.forEach(element => { element.open = true; });
+    automaticallyOpened = titleMatches;
+  }
+  status.textContent = search || code
+    ? (visible ? visible + ' z ' + authors.length + ' autorów spełnia kryteria.' : 'brak wyników')
+    : '';
+}
+query.addEventListener('input', applyFilters);
+language.addEventListener('change', applyFilters);
+filters.hidden = authors.length === 0;
+</script>
+</body>
+</html>
