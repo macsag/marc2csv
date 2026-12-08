@@ -48,62 +48,30 @@ def get_values_by_field_and_subfield(pymarc_record_or_field: Union[Record, Field
     return values_to_return
 
 
-def get_language_of_original(pymarc_rcd: Record) -> list:
-    language_orig = []
-
-    lang_008 = get_values_by_field(pymarc_rcd, '008')[0][35:38]
-    lang_041_h = get_values_by_field_and_subfield(pymarc_rcd, ('041', ['h']))
-
-    if lang_008 and not lang_041_h:
-        language_orig = [lang_008]
-    if lang_041_h:
-        if len(lang_041_h) == 1 and len(lang_041_h[0]) == 3:
-            language_orig = lang_041_h
-        if len(lang_041_h) == 1 and len(lang_041_h[0]) > 3:
-            lang_041_h = lang_041_h[0].strip()
-            lang_041_h = lang_041_h.replace('  ', ' ')
-            if ' ' in lang_041_h:
-                language_orig = lang_041_h.split(' ')
-            else:
-                if not len(lang_041_h) % 3:
-                    language_orig = [lang_041_h[i:i+3] for i in range(0, len(lang_041_h), 3)]
-
+def _get_language_codes(pymarc_rcd: Record, subfield: str, *, fallback_to_008: bool = True) -> list[str]:
+    languages = []
+    for field in pymarc_rcd.get_fields('041'):
+        for value in field.get_subfields(subfield):
+            for token in value.split():
+                if len(token) % 3 == 0:
+                    languages.extend(token[i:i + 3] for i in range(0, len(token), 3))
                 else:
-                    # some very strange case, probably invalid data
-                    language_orig = [lang_041_h]
-    else:
-        language_orig = lang_041_h
+                    languages.append(token)
 
-    return language_orig
+    if languages or not fallback_to_008:
+        return languages
+
+    fields_008 = get_values_by_field(pymarc_rcd, '008')
+    language_008 = fields_008[0][35:38].strip() if fields_008 else ''
+    return [language_008] if len(language_008) == 3 and language_008 != '|||' else []
+
+
+def get_language_of_original(pymarc_rcd: Record, *, fallback_to_008: bool = True) -> list:
+    return _get_language_codes(pymarc_rcd, 'h', fallback_to_008=fallback_to_008)
 
 
 def get_language_of_publication(pymarc_rcd: Record) -> list:
-    language_of_publication = []
-
-    lang_008 = get_values_by_field(pymarc_rcd, '008')[0][35:38]
-    lang_041_a = get_values_by_field_and_subfield(pymarc_rcd, ('041', ['a']))
-
-    if lang_008 and not lang_041_a:
-        language_of_publication = [lang_008]
-    if lang_041_a:
-        if len(lang_041_a) == 1 and len(lang_041_a[0]) == 3:
-            language_of_publication = lang_041_a
-        if len(lang_041_a) == 1 and len(lang_041_a[0]) > 3:
-            lang_041_a = lang_041_a[0].strip()
-            lang_041_a = lang_041_a.replace('  ', ' ')
-            if ' ' in lang_041_a:
-                language_of_publication = lang_041_a.split(' ')
-            else:
-                if not len(lang_041_a) % 3:
-                    language_of_publication = [lang_041_a[i:i+3] for i in range(0, len(lang_041_a), 3)]
-
-                else:
-                    # some very strange case, probably invalid data
-                    language_of_publication = [lang_041_a]
-    else:
-        language_of_publication = lang_041_a
-
-    return language_of_publication
+    return _get_language_codes(pymarc_rcd, 'a')
 
 
 def get_country_of_publication(pymarc_rcd: Record) -> list:

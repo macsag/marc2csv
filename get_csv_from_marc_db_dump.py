@@ -4,6 +4,7 @@ import csv
 from collections import Counter
 
 from pymarc import MARCReader
+from pymarc.exceptions import FatalReaderError
 
 from commons.configuration_loader import load_config
 from commons.downloaders.db_dump_downloader import get_raw_db
@@ -15,6 +16,7 @@ marc_reader_logger = logging.getLogger('marc_reader')
 
 PROGRESS_UPDATE_STEP = 10000
 TOP_AUTHORS_LIMIT = 50
+NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 
 
 class MARC2csvDataModel(object):
@@ -44,7 +46,7 @@ class MARC2csvDataModel(object):
                  cocreator_only_translator,
                  cocreator_only_translator_without_resp,
                  cocreator_without_translator, publisher_uniform_name, series_personal,
-                 series_title, is_selected_value, field_505, field_490):
+                 series_title, is_selected_value, field_505, field_490, language_of_publication=None):
         self.data = {'mms_id': mms_id,
                      'publication_date': publication_date,
                      'publication_country': publication_country,
@@ -75,7 +77,8 @@ class MARC2csvDataModel(object):
                      'series_title': series_title,
                      'is_selected_value': is_selected_value,
                      'field_505': field_505,
-                     'field_490': field_490}
+                     'field_490': field_490,
+                     'language_of_publication': language_of_publication}
 
     def as_sanitized_for_csv_dict(self) -> dict[str, str]:
         sanitized_for_csv_dict = {}
@@ -91,28 +94,21 @@ class MARC2csvDataModel(object):
 
 
 def is_selected(pymarc_rcd) -> int:
-    publication_date = attr_extr.get_publication_dates(pymarc_rcd)
-    language_of_original = attr_extr.get_language_of_original(pymarc_rcd)
-    language_of_publication = ''.join(attr_extr.get_language_of_publication(pymarc_rcd))
-    form_of_work = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('380', ['a']))
-    genre_of_work = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('655', ['a']))
-    genre_of_work_joined = ' '.join(genre_of_work)
-    genre_general_subdivision = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('655', ['x']))
-    field_505 = attr_extr.get_values_by_field(pymarc_rcd, '505')
-    field_490 = attr_extr.get_values_by_field(pymarc_rcd, '490')
-
-    top_10_translated = True if publication_date and type(publication_date) == int and publication_date >= 2022 \
-        and 'pol' in language_of_original and ('pol' not in language_of_publication or len(language_of_publication)) >= 2 \
-        else False
-
-    try:
-        if top_10_translated:
-            return 1
-        else:
-            return 0
-
-    except Exception:
+    language_of_original = attr_extr.get_language_of_original(pymarc_rcd, fallback_to_008=False)
+    if not any(code.lower() == 'pol' for code in language_of_original):
         return 0
+
+    publication_date = attr_extr.get_publication_dates(pymarc_rcd)
+    if type(publication_date) is not int or not 2022 <= publication_date < 9999:
+        return 0
+
+    return int(any(
+        is_target_language(code) for code in attr_extr.get_language_of_publication(pymarc_rcd)
+    ))
+
+
+def is_target_language(code: str) -> bool:
+    return len(code) == 3 and code.isascii() and code.isalpha() and code.lower() not in NON_TARGET_LANGUAGE_CODES
 
 
 def extract_to_csv(pymarc_rcd, is_selected_value):
@@ -187,7 +183,8 @@ def extract_to_csv(pymarc_rcd, is_selected_value):
                              series_title=series_title,
                              is_selected_value=is_selected_value,
                              field_505=field_505,
-                             field_490=field_490)
+                             field_490=field_490,
+                             language_of_publication=attr_extr.get_language_of_publication(pymarc_rcd))
 
 
 def select_and_extract_records_to_csv(path_to_raw_db):
@@ -200,17 +197,20 @@ def select_and_extract_records_to_csv(path_to_raw_db):
                 marc_reader_logger.info(f'Processed {counter} records.')
             counter += 1
 
-            is_selected_value = is_selected(rcd)
-            if is_selected_value == 1 or is_selected_value == 2 or is_selected_value == 3:
-                try:
-                    exctracted_to_csv = extract_to_csv(rcd, is_selected_value)
-                    yield exctracted_to_csv
-                except Exception as e:
-                    if rcd.get_fields('001') and rcd.get_fields('009'):
-                        marc_reader_logger.error(
-                            f"{e} || {rcd.get_fields('001')[0].value()}, {rcd.get_fields('009')[0].value()}"
-                        )
-                    yield ''
+            if rcd is None:
+                error = rdr.current_exception
+                if isinstance(error, FatalReaderError):
+                    raise RuntimeError(f'MARC reader stopped at record {counter}: {error}') from error
+                marc_reader_logger.error('Could not read MARC record %s: %s', counter, error)
+                continue
+
+            try:
+                is_selected_value = is_selected(rcd)
+                if is_selected_value in (1, 2, 3):
+                    yield extract_to_csv(rcd, is_selected_value)
+            except Exception as exc:
+                record_ids = attr_extr.get_values_by_field(rcd, '001') + attr_extr.get_values_by_field(rcd, '009')
+                marc_reader_logger.error('Could not process MARC record %s (%s): %s', counter, ', '.join(record_ids), exc)
 
 
 def dump_to_csv(records):
@@ -234,7 +234,11 @@ def main(db_config):
             records_buffer.append((record, authors))
 
     ranked_authors = sorted(author_counts, key=lambda author: (-author_counts[author], author))
-    top_authors = set(ranked_authors[:TOP_AUTHORS_LIMIT])
+    top_ranked_authors = ranked_authors[:TOP_AUTHORS_LIMIT]
+    for author in top_ranked_authors:
+        print(f'{author}\t{author_counts[author]}')
+
+    top_authors = set(top_ranked_authors)
     dump_to_csv(record for record, authors in records_buffer if authors & top_authors)
 
 
