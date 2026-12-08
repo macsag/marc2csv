@@ -1,6 +1,7 @@
 import logging
 import sys
 import csv
+from collections import Counter
 
 from pymarc import MARCReader
 
@@ -13,6 +14,7 @@ marc_reader_logger = logging.getLogger('marc_reader')
 
 
 PROGRESS_UPDATE_STEP = 10000
+TOP_AUTHORS_LIMIT = 50
 
 
 class MARC2csvDataModel(object):
@@ -211,10 +213,10 @@ def select_and_extract_records_to_csv(path_to_raw_db):
                     yield ''
 
 
-def dump_to_csv(records_buffer):
-    with open('top_10_translated_2026_12_08.csv', 'a', newline='', encoding='utf-8') as fp:
+def dump_to_csv(records):
+    with open('top_50_translated_2026_12_08.csv', 'w', newline='', encoding='utf-8') as fp:
         csv_writer = csv.writer(fp, delimiter=',', quoting=csv.QUOTE_ALL)
-        for record in records_buffer:
+        for record in records:
             csv_writer.writerow(record.as_sanitized_for_csv_dict().values())
 
 
@@ -223,14 +225,17 @@ def main(db_config):
     path_to_raw_db = get_raw_db(db_config.get('source_db_name'), db_config.get('skip_download'))
 
     records_buffer = []
+    author_counts = Counter()
     for record in select_and_extract_records_to_csv(path_to_raw_db):
         if record:
-            records_buffer.append(record)
-            if len(records_buffer) == 500:
-                dump_to_csv(records_buffer)
-                records_buffer = []
-    if records_buffer:
-        dump_to_csv(records_buffer)
+            authors = {author.strip().rstrip('.').strip() for author in record.data['creator_without_resp']}
+            authors.discard('')
+            author_counts.update(authors)
+            records_buffer.append((record, authors))
+
+    ranked_authors = sorted(author_counts, key=lambda author: (-author_counts[author], author))
+    top_authors = set(ranked_authors[:TOP_AUTHORS_LIMIT])
+    dump_to_csv(record for record, authors in records_buffer if authors & top_authors)
 
 
 if __name__ == '__main__':
