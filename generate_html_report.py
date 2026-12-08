@@ -314,6 +314,15 @@ def generate_report(ranking, publications):
     return re.sub(r'@@([A-Z_]+)@@', lambda match: slots[match[1]], template)
 
 
+def write_report(ranking_path: Path, records_path: Path, output_path: Path = DEFAULT_OUTPUT):
+    if output_path.resolve() in (ranking_path.resolve(), records_path.resolve(), TEMPLATE.resolve()):
+        raise ValueError('Plik wyjściowy musi być osobnym plikiem.')
+    ranking = load_ranking(ranking_path)
+    publications = list(load_publications(records_path))
+    html = generate_report(ranking, publications)
+    output_path.write_bytes(html.encode('utf-8'))
+
+
 def main():
     parser = argparse.ArgumentParser(description='Utwórz samodzielny raport HTML z rankingu i eksportu MARC.')
     parser.add_argument('ranking', type=Path, help='plik TXT w UTF-8, autor i licznik rozdzielone tabulatorem')
@@ -321,12 +330,7 @@ def main():
     parser.add_argument('-o', '--output', type=Path, default=DEFAULT_OUTPUT, help=f'plik wyjściowy ({DEFAULT_OUTPUT})')
     args = parser.parse_args()
     try:
-        if args.output.resolve() in (args.ranking.resolve(), args.records.resolve(), TEMPLATE.resolve()):
-            raise ValueError('Plik wyjściowy musi być osobnym plikiem.')
-        ranking = load_ranking(args.ranking)
-        publications = list(load_publications(args.records))
-        html = generate_report(ranking, publications)
-        args.output.write_bytes(html.encode('utf-8'))
+        write_report(args.ranking, args.records, args.output)
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
     print(args.output)

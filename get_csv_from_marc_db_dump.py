@@ -2,12 +2,14 @@ import logging
 import sys
 import csv
 from collections import Counter
+from pathlib import Path
 
 from pymarc import MARCReader
 from pymarc.exceptions import FatalReaderError
 
 from commons.configuration_loader import load_config
 from commons.downloaders.db_dump_downloader import get_raw_db
+from generate_html_report import write_report
 
 import commons.marc_handling.attributes_extractors as attr_extr
 
@@ -16,6 +18,8 @@ marc_reader_logger = logging.getLogger('marc_reader')
 
 PROGRESS_UPDATE_STEP = 10000
 TOP_AUTHORS_LIMIT = 50
+CSV_OUTPUT_PATH = Path('top_50_translated_2026_12_08.csv')
+RANKING_OUTPUT_PATH = Path('top_50_authors_2026_12_08.txt')
 NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 
 # BN, Aneks 1 „Forma dzieła”: https://przepisy.bn.org.pl/aneksy
@@ -250,7 +254,7 @@ def select_and_extract_records_to_csv(path_to_raw_db):
 
 
 def dump_to_csv(records):
-    with open('top_50_translated_2026_12_08.csv', 'w', newline='', encoding='utf-8') as fp:
+    with CSV_OUTPUT_PATH.open('w', newline='', encoding='utf-8') as fp:
         csv_writer = csv.writer(fp, delimiter=',', quoting=csv.QUOTE_ALL)
         for record in records:
             csv_writer.writerow(record.as_sanitized_for_csv_dict().values())
@@ -271,7 +275,7 @@ def main(db_config):
 
     ranked_authors = sorted(author_counts, key=lambda author: (-author_counts[author], author))
     top_ranked_authors = ranked_authors[:TOP_AUTHORS_LIMIT]
-    with open('top_50_authors_2026_12_08.txt', 'w', encoding='utf-8') as fp:
+    with RANKING_OUTPUT_PATH.open('w', encoding='utf-8') as fp:
         for author in top_ranked_authors:
             ranking_line = f'{author}\t{author_counts[author]}'
             print(ranking_line, file=fp)
@@ -279,6 +283,7 @@ def main(db_config):
 
     top_authors = set(top_ranked_authors)
     dump_to_csv(record for record, authors in records_buffer if authors & top_authors)
+    write_report(RANKING_OUTPUT_PATH, CSV_OUTPUT_PATH)
 
 
 if __name__ == '__main__':
