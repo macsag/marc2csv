@@ -284,7 +284,7 @@ def generate_report(ranking, publications):
         author_section(place, author, by_author[author])
         for place, author in enumerate(ordered_authors, 1)
     )
-    heading = 'literatura piękna'
+    heading = 'publikacje dla dzieci i młodzieży'
     leader = ''
     if ordered_authors:
         first_year, last_year = min(years), max(years)

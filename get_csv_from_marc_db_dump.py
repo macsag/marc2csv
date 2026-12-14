@@ -22,34 +22,7 @@ CSV_OUTPUT_PATH = Path('top_50_translated_2026_12_08.csv')
 RANKING_OUTPUT_PATH = Path('top_50_authors_2026_12_08.txt')
 NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 
-# BN, Aneks 1 „Forma dzieła”: https://przepisy.bn.org.pl/aneksy
-NON_LITERARY_FORMS = {
-    'albumy i książki artystyczne',
-    'druki ulotne',
-    'filmy i seriale',
-    'fotografie',
-    'grafiki',
-    'gry i zabawki',
-    'gry komputerowe',
-    'literatura faktu, eseje, publicystyka',
-    'mapy',
-    'muzyka',
-    'nuty',
-    'obiekty trójwymiarowe',
-    'poradniki i przewodniki',
-    'programy komputerowe',
-    'programy radiowe i telewizyjne',
-    'publikacje dydaktyczne',
-    'publikacje fachowe',
-    'publikacje informacyjne',
-    'publikacje naukowe',
-    'publikacje popularnonaukowe',
-    'publikacje promocyjne',
-    'publikacje religijne',
-    'publikacje urzędowe i akty prawne',
-    'rejestracje audio i wideo',
-    'rysunki',
-}
+TARGET_AUDIENCES = {'dzieci', 'młodzież'}
 
 
 class MARC2csvDataModel(object):
@@ -135,10 +108,10 @@ def is_selected(pymarc_rcd) -> int:
     if type(publication_date) is not int or not 2022 <= publication_date < 9999:
         return 0
 
-    if any(
-        ' '.join(form.split()).casefold() in NON_LITERARY_FORMS
-        for field in pymarc_rcd.get_fields('380')
-        for form in field.get_subfields('a')
+    if not any(
+        audience.strip().casefold() in TARGET_AUDIENCES
+        for field in pymarc_rcd.get_fields('385')
+        for audience in field.get_subfields('a')
     ):
         return 0
 
