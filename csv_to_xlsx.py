@@ -100,24 +100,29 @@ def build_workbook(source: Path) -> Workbook:
     return workbook
 
 
+def convert_csv_to_xlsx(source: Path, output: Path):
+    if output.suffix.lower() != '.xlsx' or output.resolve() == source.resolve():
+        raise ValueError('Podaj osobny plik wynikowy z rozszerzeniem .xlsx.')
+
+    workbook = build_workbook(source)
+    with NamedTemporaryFile(dir=output.parent, suffix='.xlsx', delete=False) as stream:
+        temporary = Path(stream.name)
+    try:
+        workbook.save(temporary)
+        temporary.replace(output)
+    finally:
+        workbook.close()
+        temporary.unlink(missing_ok=True)
+
+
 def main():
     parser = argparse.ArgumentParser(description='Zapisz eksport MARC w UTF-8 jako arkusz XLSX.')
     parser.add_argument('csv', type=Path, help='ścieżka do gotowego eksportu CSV')
     parser.add_argument('-o', '--output', type=Path, help='ścieżka XLSX (domyślnie obok CSV)')
     args = parser.parse_args()
     output = args.output or args.csv.with_suffix('.xlsx')
-    if output.suffix.lower() != '.xlsx' or output.resolve() == args.csv.resolve():
-        parser.error('Podaj osobny plik wynikowy z rozszerzeniem .xlsx.')
-
     try:
-        workbook = build_workbook(args.csv)
-        with NamedTemporaryFile(dir=output.parent, suffix='.xlsx', delete=False) as stream:
-            temporary = Path(stream.name)
-        try:
-            workbook.save(temporary)
-            temporary.replace(output)
-        finally:
-            temporary.unlink(missing_ok=True)
+        convert_csv_to_xlsx(args.csv, output)
     except (OSError, ValueError, csv.Error) as error:
         parser.error(str(error))
     print(output)

@@ -2,6 +2,17 @@
 
 Eksport danych bibliograficznych z rekordów MARC. Na gałęzi `ik2026-dzieci` eksport dotyczy publikacji dla dzieci i młodzieży.
 
+## Pełny eksport MARC do CSV i XLSX
+
+Przy lokalnym zrzucie umieść plik MARC w katalogu `db`. W `configuration/source_db.yaml` wpisz jego nazwę w `source_db_name` i ustaw `skip_download: true`. Uruchom z katalogu projektu:
+
+```powershell
+python -m pip install pymarc requests PyYAML openpyxl
+python get_csv_from_marc_db_dump.py --all
+```
+
+Wynikiem są `ik2026-dzieci-wszystkie.csv` (UTF-8 z BOM) i `ik2026-dzieci-wszystkie.xlsx`. Oba pliki zawierają wszystkie rekordy spełniające filtry gałęzi, bez limitu top 50 i bez raportu HTML. Ponowne uruchomienie zastępuje oba pliki. Przed eksportem zamknij je w Excelu.
+
 ## Konwersja gotowego CSV na XLSX
 
 Potrzebujesz Pythona 3.10 lub nowszego oraz pakietu `openpyxl`. W katalogu projektu uruchom:

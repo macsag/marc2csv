@@ -1,9 +1,12 @@
+import argparse
 import logging
 import sys
 import csv
 import json
 from collections import Counter
 from pathlib import Path
+from shutil import copyfile
+from tempfile import TemporaryDirectory
 
 from pymarc import MARCReader
 from pymarc.exceptions import FatalReaderError
@@ -20,6 +23,7 @@ marc_reader_logger = logging.getLogger('marc_reader')
 PROGRESS_UPDATE_STEP = 10000
 TOP_AUTHORS_LIMIT = 50
 CSV_OUTPUT_PATH = Path('top_50_translated_2026_12_08.csv')
+FULL_CSV_OUTPUT_PATH = Path('ik2026-dzieci-wszystkie.csv')
 RANKING_OUTPUT_PATH = Path('top_50_authors_2026_12_08.txt')
 NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 
@@ -265,13 +269,50 @@ def dump_to_csv(records):
             csv_writer.writerow(record.as_sanitized_for_csv_dict().values())
 
 
-def main(db_config):
+def export_all_records(records):
+    from csv_to_xlsx import EXPORT_COLUMNS, convert_csv_to_xlsx
+
+    csv_path = FULL_CSV_OUTPUT_PATH
+    xlsx_path = csv_path.with_suffix('.xlsx')
+    with TemporaryDirectory(dir=csv_path.parent) as temp_dir:
+        staged_csv = Path(temp_dir) / csv_path.name
+        staged_xlsx = Path(temp_dir) / xlsx_path.name
+        count = 0
+        with staged_csv.open('w', encoding='utf-8-sig', newline='') as stream:
+            writer = csv.DictWriter(stream, fieldnames=EXPORT_COLUMNS, quoting=csv.QUOTE_ALL)
+            writer.writeheader()
+            for record in records:
+                writer.writerow(record.as_sanitized_for_csv_dict())
+                count += 1
+
+        convert_csv_to_xlsx(staged_csv, staged_xlsx)
+        previous_csv = Path(temp_dir) / 'previous.csv'
+        if csv_path.exists():
+            copyfile(csv_path, previous_csv)
+        staged_csv.replace(csv_path)
+        try:
+            staged_xlsx.replace(xlsx_path)
+        except OSError:
+            if previous_csv.exists():
+                previous_csv.replace(csv_path)
+            else:
+                csv_path.unlink()
+            raise
+
+    marc_reader_logger.info('Zapisano %s rekordów do %s i %s.', count, csv_path, xlsx_path)
+
+
+def main(db_config, *, export_all=False):
     # get path to db (and download it, if needed)
     path_to_raw_db = get_raw_db(db_config.get('source_db_name'), db_config.get('skip_download'))
+    records = select_and_extract_records_to_csv(path_to_raw_db)
+    if export_all:
+        export_all_records(records)
+        return
 
     records_buffer = []
     author_counts = Counter()
-    for record in select_and_extract_records_to_csv(path_to_raw_db):
+    for record in records:
         if record:
             authors = {author.strip().rstrip('.').strip() for author in record.data['creator_without_resp']}
             authors.discard('')
@@ -292,6 +333,10 @@ def main(db_config):
 
 
 if __name__ == '__main__':
+    parser = argparse.ArgumentParser(description='Wyeksportuj publikacje dla dzieci i młodzieży z MARC.')
+    parser.add_argument('--all', action='store_true', help='zapisz wszystkie pasujące rekordy do CSV i XLSX')
+    args = parser.parse_args()
+
     # set up logging
     formatter = logging.Formatter('%(asctime)s - %(name)s - %(levelname)s - %(message)s')
 
@@ -315,4 +360,4 @@ if __name__ == '__main__':
     db_config_parsed = load_config('source_db.yaml')
 
     # run
-    main(db_config_parsed)
+    main(db_config_parsed, export_all=args.all)
