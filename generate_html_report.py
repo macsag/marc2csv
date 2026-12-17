@@ -12,7 +12,7 @@ from pathlib import Path
 
 TEMPLATE = Path(__file__).with_name('report_template.html')
 DEFAULT_OUTPUT = Path('raport-top-50-tlumaczenia.html')
-CSV_COLUMN_COUNT = 32
+CSV_COLUMN_COUNTS = (32, 35, 37)
 NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 POLISH_ALPHABET = 'aąbcćdeęfghijklłmnńoópqrsśtuvwxyzźż'
 POLISH_ORDER = {letter: index for index, letter in enumerate(POLISH_ALPHABET)}
@@ -109,9 +109,9 @@ def load_ranking(path):
 def load_publications(path):
     with path.open(encoding='utf-8-sig', newline='') as stream:
         for index, row in enumerate(csv.reader(stream, strict=True), 1):
-            if len(row) != CSV_COLUMN_COUNT:
-                raise ValueError(f'{path}, rekord {index}: oczekiwano {CSV_COLUMN_COUNT} kolumn CSV.')
-            mms_id, year, authors, title, original, languages = row[0], row[1], row[10], row[11], row[12], row[-1]
+            if len(row) not in CSV_COLUMN_COUNTS:
+                raise ValueError(f'{path}, rekord {index}: oczekiwano 32, 35 lub 37 kolumn CSV.')
+            mms_id, year, authors, title, original, languages = row[0], row[1], row[10], row[11], row[12], row[31]
             target_codes = frozenset(
                 code.lower() for code in languages.split('|')
                 if re.fullmatch(r'[a-zA-Z]{3}', code) and code.lower() not in NON_TARGET_LANGUAGE_CODES

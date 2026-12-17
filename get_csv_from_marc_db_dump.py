@@ -1,6 +1,7 @@
 import logging
 import sys
 import csv
+import json
 from collections import Counter
 from pathlib import Path
 
@@ -22,7 +23,12 @@ CSV_OUTPUT_PATH = Path('top_50_translated_2026_12_08.csv')
 RANKING_OUTPUT_PATH = Path('top_50_authors_2026_12_08.txt')
 NON_TARGET_LANGUAGE_CODES = {'pol', 'und', 'mul', 'mis', 'zxx'}
 
-TARGET_AUDIENCES = {'dzieci', 'młodzież'}
+TARGET_AUDIENCES = {'dzieci', 'młodzież', '0-5 lat', '6-8 lat', '9-13 lat', '14-17 lat'}
+
+# Słowniki managera z db/omnis/a13-initial-migration.xml w common-utils 1.0.39-SNAPSHOT.
+PUBLICATION_CODE_NAMES = json.loads(
+    (Path(__file__).with_name('configuration') / 'marc_publication_codes.json').read_text(encoding='utf-8')
+)
 
 
 class MARC2csvDataModel(object):
@@ -52,7 +58,9 @@ class MARC2csvDataModel(object):
                  cocreator_only_translator,
                  cocreator_only_translator_without_resp,
                  cocreator_without_translator, publisher_uniform_name, series_personal,
-                 series_title, is_selected_value, field_505, field_490, language_of_publication=None):
+                 series_title, is_selected_value, field_505, field_490, language_of_publication=None,
+                 field_245=None, field_260=None, field_880=None,
+                 publication_country_names=None, language_of_publication_names=None):
         self.data = {'mms_id': mms_id,
                      'publication_date': publication_date,
                      'publication_country': publication_country,
@@ -84,7 +92,12 @@ class MARC2csvDataModel(object):
                      'is_selected_value': is_selected_value,
                      'field_505': field_505,
                      'field_490': field_490,
-                     'language_of_publication': language_of_publication}
+                     'language_of_publication': language_of_publication,
+                     'field_245': field_245,
+                     'field_260': field_260,
+                     'field_880': field_880,
+                     'publication_country_names': publication_country_names,
+                     'language_of_publication_names': language_of_publication_names}
 
     def as_sanitized_for_csv_dict(self) -> dict[str, str]:
         sanitized_for_csv_dict = {}
@@ -124,10 +137,15 @@ def is_target_language(code: str) -> bool:
     return len(code) == 3 and code.isascii() and code.isalpha() and code.lower() not in NON_TARGET_LANGUAGE_CODES
 
 
+def publication_names(codes, names):
+    return [names.get(code.strip().lower(), code) for code in codes]
+
+
 def extract_to_csv(pymarc_rcd, is_selected_value):
     mms_id = attr_extr.get_values_by_field(pymarc_rcd, '009')[0]
     publication_date = attr_extr.get_publication_dates(pymarc_rcd)
     publication_country = attr_extr.get_country_of_publication(pymarc_rcd)
+    language_of_publication = attr_extr.get_language_of_publication(pymarc_rcd)
     isbn = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('020', ['a']))
     bibliography_nr = attr_extr.get_values_by_field_and_subfield(pymarc_rcd, ('015', ['a']))
     language_of_original = attr_extr.get_language_of_original(pymarc_rcd)
@@ -165,6 +183,13 @@ def extract_to_csv(pymarc_rcd, is_selected_value):
 
     field_505 = attr_extr.get_values_by_field(pymarc_rcd, '505')
     field_490 = attr_extr.get_values_by_field(pymarc_rcd, '490')
+    field_245 = [str(field).removeprefix('=') for field in pymarc_rcd.get_fields('245')]
+    field_260 = [str(field).removeprefix('=') for field in pymarc_rcd.get_fields('260')]
+    field_880 = [
+        str(field).removeprefix('=')
+        for field in pymarc_rcd.get_fields('880')
+        if any(link.startswith('245-') for link in field.get_subfields('6'))
+    ]
 
     return MARC2csvDataModel(mms_id=mms_id,
                              publication_date=publication_date,
@@ -197,7 +222,14 @@ def extract_to_csv(pymarc_rcd, is_selected_value):
                              is_selected_value=is_selected_value,
                              field_505=field_505,
                              field_490=field_490,
-                             language_of_publication=attr_extr.get_language_of_publication(pymarc_rcd))
+                             language_of_publication=language_of_publication,
+                             field_245=field_245,
+                             field_260=field_260,
+                             field_880=field_880,
+                             publication_country_names=publication_names(
+                                 publication_country, PUBLICATION_CODE_NAMES['countries']),
+                             language_of_publication_names=publication_names(
+                                 language_of_publication, PUBLICATION_CODE_NAMES['languages']))
 
 
 def select_and_extract_records_to_csv(path_to_raw_db):
